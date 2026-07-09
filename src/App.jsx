@@ -3,6 +3,8 @@ import { supabase } from "./lib/supabaseClient";
 import { COLORS, FONT_IMPORT } from "./theme";
 import Login from "./components/Login";
 import Tracker from "./components/Tracker";
+import Sleep from "./components/Sleep";
+import Diapers from "./components/Diapers";
 import Stats from "./components/Stats";
 
 export default function App() {
@@ -68,16 +70,17 @@ export default function App() {
         </button>
       </header>
 
-      <nav style={{ display: "flex", gap: 8, marginBottom: 20 }}>
+      <nav style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 20 }}>
         {[
           { id: "tracker", label: "Chronomètre" },
+          { id: "sleep", label: "Sommeil" },
+          { id: "diapers", label: "Couches" },
           { id: "stats", label: "Statistiques" },
         ].map((t) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
             style={{
-              flex: 1,
               padding: "9px 0",
               borderRadius: 12,
               border: `1px solid ${tab === t.id ? COLORS.ink : COLORS.line}`,
@@ -92,7 +95,10 @@ export default function App() {
         ))}
       </nav>
 
-      {tab === "tracker" ? <Tracker user={session.user} /> : <Stats />}
+      {tab === "tracker" && <Tracker user={session.user} />}
+      {tab === "sleep" && <Sleep user={session.user} />}
+      {tab === "diapers" && <Diapers user={session.user} />}
+      {tab === "stats" && <Stats />}
     </div>
   );
 }
