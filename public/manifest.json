@@ -1,0 +1,9 @@
+{
+  "name": "SAMSON — Carnet d'allaitement",
+  "short_name": "SAMSON",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F6F1E7",
+  "theme_color": "#F6F1E7",
+  "icons": []
+}
