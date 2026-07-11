@@ -82,7 +82,7 @@ function TimerRing({ elapsed, sideColor }) {
   );
 }
 
-export default function Tracker({ user }) {
+export default function Tracker() {
   const [sessions, setSessions] = useState([]);
   const [ready, setReady] = useState(false);
   const [side, setSide] = useState("left");
@@ -171,7 +171,6 @@ export default function Tracker({ user }) {
     if (finalRounded < 3) return;
 
     const { error: err } = await supabase.from("sessions").insert({
-      user_id: user.id,
       side,
       start_time: new Date(originalStartRef.current).toISOString(),
       duration_seconds: finalRounded,
@@ -369,9 +368,6 @@ export default function Tracker({ user }) {
                     />
                     <span style={{ fontSize: 13, color: COLORS.inkSoft, width: 46 }}>{formatClock(s.start_time)}</span>
                     <span style={{ fontSize: 14, fontWeight: 600, flex: 1 }}>{SIDE_STYLE[s.side].label}</span>
-                    <span style={{ fontSize: 11, color: COLORS.inkSoft }}>
-                      {s.user_id === user.id ? "vous" : "l'autre parent"}
-                    </span>
                     <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 14, color: COLORS.ink }}>
                       {formatDuration(s.duration_seconds)}
                     </span>

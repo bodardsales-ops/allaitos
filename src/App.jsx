@@ -1,37 +1,12 @@
-import { useEffect, useState } from "react";
-import { supabase } from "./lib/supabaseClient";
+import { useState } from "react";
 import { COLORS, FONT_IMPORT } from "./theme";
-import Login from "./components/Login";
 import Tracker from "./components/Tracker";
 import Sleep from "./components/Sleep";
 import Diapers from "./components/Diapers";
 import Stats from "./components/Stats";
 
 export default function App() {
-  const [session, setSession] = useState(null);
-  const [checking, setChecking] = useState(true);
-  const [tab, setTab] = useState("tracker"); // "tracker" | "stats"
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setChecking(false);
-    });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, s) => {
-      setSession(s);
-    });
-    return () => listener.subscription.unsubscribe();
-  }, []);
-
-  if (checking) {
-    return (
-      <div style={{ minHeight: "100vh", background: COLORS.bg, display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <p style={{ color: COLORS.inkSoft, fontFamily: "'Karla', sans-serif" }}>Chargement…</p>
-      </div>
-    );
-  }
-
-  if (!session) return <Login />;
+  const [tab, setTab] = useState("tracker"); // "tracker" | "sleep" | "diapers" | "stats"
 
   return (
     <div
@@ -53,21 +28,13 @@ export default function App() {
         button:focus-visible { outline: 2px solid ${COLORS.ochre}; outline-offset: 2px; }
       `}</style>
 
-      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 22 }}>
-        <div>
-          <p style={{ margin: 0, fontSize: 12, letterSpacing: 2, textTransform: "uppercase", color: COLORS.inkSoft }}>
-            Carnet d'allaitement
-          </p>
-          <h1 style={{ margin: "2px 0 0", fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: 40, letterSpacing: -0.5 }}>
-            SAMSON
-          </h1>
-        </div>
-        <button
-          onClick={() => supabase.auth.signOut()}
-          style={{ background: "none", border: "none", color: COLORS.inkSoft, fontSize: 12, textDecoration: "underline", padding: 0, marginTop: 6 }}
-        >
-          Déconnexion
-        </button>
+      <header style={{ marginBottom: 22 }}>
+        <p style={{ margin: 0, fontSize: 12, letterSpacing: 2, textTransform: "uppercase", color: COLORS.inkSoft }}>
+          Carnet d'allaitement
+        </p>
+        <h1 style={{ margin: "2px 0 0", fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: 40, letterSpacing: -0.5 }}>
+          SAMSON
+        </h1>
       </header>
 
       <nav style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 20 }}>
@@ -95,9 +62,9 @@ export default function App() {
         ))}
       </nav>
 
-      {tab === "tracker" && <Tracker user={session.user} />}
-      {tab === "sleep" && <Sleep user={session.user} />}
-      {tab === "diapers" && <Diapers user={session.user} />}
+      {tab === "tracker" && <Tracker />}
+      {tab === "sleep" && <Sleep />}
+      {tab === "diapers" && <Diapers />}
       {tab === "stats" && <Stats />}
     </div>
   );

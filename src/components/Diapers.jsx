@@ -41,7 +41,7 @@ const TYPE_STYLE = {
   les_deux: { color: "#A8562E", label: "Les deux" },
 };
 
-export default function Diapers({ user }) {
+export default function Diapers() {
   const [entries, setEntries] = useState([]);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
@@ -79,7 +79,6 @@ export default function Diapers({ user }) {
     setSaving(true);
     setError("");
     const { error: err } = await supabase.from("diapers").insert({
-      user_id: user.id,
       type,
       time: fromLocalInputValue(time),
     });

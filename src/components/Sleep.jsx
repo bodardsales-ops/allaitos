@@ -57,7 +57,7 @@ const inputStyle = {
 
 const SLEEP_COLOR = "#5B7290";
 
-export default function Sleep({ user }) {
+export default function Sleep() {
   const [entries, setEntries] = useState([]);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
@@ -120,7 +120,6 @@ export default function Sleep({ user }) {
 
     setSaving(true);
     const { error: err } = await supabase.from("sleep_sessions").insert({
-      user_id: user.id,
       start_time: startIso,
       end_time: endIso,
       milk_needed: milkNeeded,
