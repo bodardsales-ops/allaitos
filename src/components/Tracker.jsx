@@ -1,7 +1,19 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { Play, Pause, Square, Trash2, Droplet } from "lucide-react";
+import { Play, Pause, Square, Trash2, Droplet, Pencil, Check, X } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import { COLORS, SIDE_STYLE } from "../theme";
+import Stats from "./Stats";
+
+const POSITION_STYLE = {
+  vertical: { label: "Vertical" },
+  horizontal: { label: "Horizontal" },
+};
+
+const ENCOURAGEMENTS = [
+  "Courage super maman 💛",
+  "Vous gérez, Samson a de la chance",
+  "Encore un beau moment avec lui",
+];
 
 const CAP_SECONDS = 30 * 60;
 
@@ -31,6 +43,16 @@ function dayLabel(key) {
   const d = new Date(key + "T00:00:00");
   const label = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
   return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+function toLocalInputValue(date) {
+  const d = new Date(date);
+  const off = d.getTimezoneOffset();
+  const local = new Date(d.getTime() - off * 60000);
+  return local.toISOString().slice(0, 16);
+}
+function fromLocalInputValue(value) {
+  return new Date(value).toISOString();
 }
 
 function TimerRing({ elapsed, sideColor }) {
@@ -86,14 +108,20 @@ export default function Tracker() {
   const [sessions, setSessions] = useState([]);
   const [ready, setReady] = useState(false);
   const [side, setSide] = useState("left");
+  const [position, setPosition] = useState("vertical");
   const [status, setStatus] = useState("idle"); // "idle" | "running" | "paused"
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState("");
+  const [encouragement, setEncouragement] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+  const [editStart, setEditStart] = useState("");
+  const [editDuration, setEditDuration] = useState("");
 
   const originalStartRef = useRef(null); // début réel de la session (1er démarrage)
   const segmentStartRef = useRef(null); // début du segment en cours (depuis le dernier "reprendre")
   const accumulatedRef = useRef(0); // secondes déjà comptabilisées avant le segment en cours
   const intervalRef = useRef(null);
+  const encouragementTimeoutRef = useRef(null);
 
   const fetchSessions = async () => {
     const { data, error: err } = await supabase
@@ -145,6 +173,11 @@ export default function Tracker() {
     accumulatedRef.current = 0;
     setElapsed(0);
     setStatus("running");
+
+    const message = ENCOURAGEMENTS[Math.floor(Math.random() * ENCOURAGEMENTS.length)];
+    setEncouragement(message);
+    clearTimeout(encouragementTimeoutRef.current);
+    encouragementTimeoutRef.current = setTimeout(() => setEncouragement(null), 4000);
   };
 
   const handlePause = () => {
@@ -172,6 +205,7 @@ export default function Tracker() {
 
     const { error: err } = await supabase.from("sessions").insert({
       side,
+      position,
       start_time: new Date(originalStartRef.current).toISOString(),
       duration_seconds: finalRounded,
     });
@@ -186,6 +220,40 @@ export default function Tracker() {
     const { error: err } = await supabase.from("sessions").delete().eq("id", id);
     if (err) setError("La suppression a échoué. " + err.message);
     else fetchSessions();
+  };
+
+  const startEdit = (s) => {
+    setEditingId(s.id);
+    setEditStart(toLocalInputValue(s.start_time));
+    setEditDuration(formatDuration(s.duration_seconds));
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+  };
+
+  const saveEdit = async (id) => {
+    const parts = editDuration.split(":").map((p) => parseInt(p, 10));
+    let durationSeconds;
+    if (parts.length === 2 && !parts.some(isNaN)) {
+      durationSeconds = parts[0] * 60 + parts[1];
+    } else {
+      setError("Durée invalide, utilisez le format MM:SS.");
+      return;
+    }
+    const { error: err } = await supabase
+      .from("sessions")
+      .update({
+        start_time: fromLocalInputValue(editStart),
+        duration_seconds: durationSeconds,
+      })
+      .eq("id", id);
+    if (err) setError("La modification a échoué. " + err.message);
+    else {
+      setError("");
+      setEditingId(null);
+      fetchSessions();
+    }
   };
 
   const grouped = useMemo(() => {
@@ -214,6 +282,21 @@ export default function Tracker() {
           gap: 18,
         }}
       >
+        {encouragement && (
+          <p
+            style={{
+              margin: 0,
+              fontFamily: "'Fraunces', serif",
+              fontSize: 15,
+              fontWeight: 600,
+              color: sideColor,
+              textAlign: "center",
+            }}
+          >
+            {encouragement}
+          </p>
+        )}
+
         <TimerRing elapsed={elapsed} sideColor={sideColor} />
 
         <div style={{ display: "flex", gap: 8, width: "100%" }}>
@@ -241,6 +324,30 @@ export default function Tracker() {
             >
               <Droplet size={14} fill={side === s ? "#fff" : "none"} />
               {SIDE_STYLE[s].label}
+            </button>
+          ))}
+        </div>
+
+        <div style={{ display: "flex", gap: 8, width: "100%" }}>
+          {["vertical", "horizontal"].map((p) => (
+            <button
+              key={p}
+              disabled={status !== "idle"}
+              onClick={() => setPosition(p)}
+              style={{
+                flex: 1,
+                padding: "8px 0",
+                borderRadius: 999,
+                border: `1.5px solid ${position === p ? COLORS.ink : COLORS.line}`,
+                background: position === p ? COLORS.ink : "transparent",
+                color: position === p ? "#fff" : COLORS.inkSoft,
+                fontWeight: 700,
+                fontSize: 13,
+                opacity: status !== "idle" && position !== p ? 0.4 : 1,
+                transition: "all 0.2s ease",
+              }}
+            >
+              {POSITION_STYLE[p].label}
             </button>
           ))}
         </div>
@@ -355,35 +462,117 @@ export default function Tracker() {
 
               {daySessions
                 .sort((a, b) => (a.start_time < b.start_time ? 1 : -1))
-                .map((s) => (
-                  <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0" }}>
-                    <span
+                .map((s) =>
+                  editingId === s.id ? (
+                    <div
+                      key={s.id}
                       style={{
-                        width: 8,
-                        height: 8,
-                        borderRadius: "50%",
-                        background: SIDE_STYLE[s.side].color,
-                        flexShrink: 0,
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 8,
+                        padding: "10px 0",
+                        borderBottom: `1px solid ${COLORS.line}`,
                       }}
-                    />
-                    <span style={{ fontSize: 13, color: COLORS.inkSoft, width: 46 }}>{formatClock(s.start_time)}</span>
-                    <span style={{ fontSize: 14, fontWeight: 600, flex: 1 }}>{SIDE_STYLE[s.side].label}</span>
-                    <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 14, color: COLORS.ink }}>
-                      {formatDuration(s.duration_seconds)}
-                    </span>
-                    <button
-                      onClick={() => handleDelete(s.id)}
-                      aria-label="Supprimer cette session"
-                      style={{ background: "none", border: "none", padding: 4, color: COLORS.inkSoft, display: "flex" }}
                     >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                ))}
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <label style={{ flex: 1, fontSize: 11, color: COLORS.inkSoft }}>
+                          Début
+                          <input
+                            type="datetime-local"
+                            value={editStart}
+                            onChange={(e) => setEditStart(e.target.value)}
+                            style={{
+                              display: "block",
+                              width: "100%",
+                              marginTop: 2,
+                              padding: "6px 8px",
+                              borderRadius: 8,
+                              border: `1px solid ${COLORS.line}`,
+                              fontSize: 13,
+                              boxSizing: "border-box",
+                            }}
+                          />
+                        </label>
+                        <label style={{ width: 80, fontSize: 11, color: COLORS.inkSoft }}>
+                          Durée (MM:SS)
+                          <input
+                            type="text"
+                            value={editDuration}
+                            onChange={(e) => setEditDuration(e.target.value)}
+                            placeholder="12:30"
+                            style={{
+                              display: "block",
+                              width: "100%",
+                              marginTop: 2,
+                              padding: "6px 8px",
+                              borderRadius: 8,
+                              border: `1px solid ${COLORS.line}`,
+                              fontSize: 13,
+                              fontFamily: "'JetBrains Mono', monospace",
+                              boxSizing: "border-box",
+                            }}
+                          />
+                        </label>
+                      </div>
+                      <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+                        <button
+                          onClick={cancelEdit}
+                          style={{ background: "none", border: `1px solid ${COLORS.line}`, borderRadius: 8, padding: "6px 10px", color: COLORS.inkSoft, display: "flex", alignItems: "center", gap: 4, fontSize: 12 }}
+                        >
+                          <X size={13} /> Annuler
+                        </button>
+                        <button
+                          onClick={() => saveEdit(s.id)}
+                          style={{ background: COLORS.ink, border: "none", borderRadius: 8, padding: "6px 10px", color: "#fff", display: "flex", alignItems: "center", gap: 4, fontSize: 12 }}
+                        >
+                          <Check size={13} /> Valider
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 0" }}>
+                      <span
+                        style={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: "50%",
+                          background: SIDE_STYLE[s.side].color,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span style={{ fontSize: 13, color: COLORS.inkSoft, width: 46 }}>{formatClock(s.start_time)}</span>
+                      <span style={{ fontSize: 14, fontWeight: 600, flex: 1 }}>
+                        {SIDE_STYLE[s.side].label}
+                        {s.position && (
+                          <span style={{ fontSize: 11, fontWeight: 400, color: COLORS.inkSoft }}> · {POSITION_STYLE[s.position]?.label}</span>
+                        )}
+                      </span>
+                      <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 14, color: COLORS.ink }}>
+                        {formatDuration(s.duration_seconds)}
+                      </span>
+                      <button
+                        onClick={() => startEdit(s)}
+                        aria-label="Modifier cette session"
+                        style={{ background: "none", border: "none", padding: 4, color: COLORS.inkSoft, display: "flex" }}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(s.id)}
+                        aria-label="Supprimer cette session"
+                        style={{ background: "none", border: "none", padding: 4, color: COLORS.inkSoft, display: "flex" }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  )
+                )}
             </div>
           );
         })}
       </section>
+
+      <Stats />
     </div>
   );
 }
